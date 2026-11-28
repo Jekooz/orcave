@@ -26,9 +26,6 @@ lazy_static = { workspace = true }
 indexmap = { workspace = true }
 smallvec = { workspace = true }
 ahash = { workspace = true }
-ulid = { workspace = true }
-directories = { workspace = true }
-notify = { workspace = true }
 zeroize = { workspace = true, features = ["derive"] }
 blake3 = { workspace = true }
 rand = { workspace = true }

@@ -15,11 +15,9 @@ anyhow = { workspace = true }
 tracing = { workspace = true }
 dashmap = { workspace = true }
 parking_lot = { workspace = true }
-async-trait = { workspace = true }
 futures = { workspace = true }
 bytes = { workspace = true }
 uuid = { workspace = true }
-chrono = { workspace = true }
 indexmap = { workspace = true }
 smallvec = { workspace = true }
 ahash = { workspace = true }
@@ -31,8 +29,6 @@ image = { workspace = true }
 walkdir = { workspace = true }
 notify = { workspace = true }
 directories = { workspace = true }
-tauri = { workspace = true }
-tauri-plugin-dialog = { workspace = true }
 tauri-plugin-fs = { workspace = true }
 
 orcave-core = { path = "../orcave-core" }
