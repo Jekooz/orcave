@@ -30,6 +30,7 @@ image = { workspace = true }
 walkdir = { workspace = true }
 notify = { workspace = true }
 directories = { workspace = true }
+tauri = { workspace = true }
 tauri-plugin-fs = { workspace = true }
 
 orcave-core = { path = "../orcave-core" }
