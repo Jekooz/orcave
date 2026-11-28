@@ -104,7 +104,7 @@ export function useAuth(initialize = true) {
     }
   }, [])
 
-  const handoffAuth = useCallback(async (cookies: Record<string, string>, headers?: Record<string, string>) => {
+  const handoffAuth = useCallback(async (cookies: Record<string, string>, headers?: Record<string, string>): Promise<{ signed_in: boolean; account?: any }> => {
     return invoke('auth_handoff', { cookies, headers })
   }, [])
 
