@@ -30,13 +30,12 @@ beforeEach(() => {
 })
 
 describe('AuthPage connection UI', () => {
-  it('disables unimplemented connection and offers safe Comet installation guidance', () => {
+  it('displays browser auth flow with sign in button', () => {
     render(<AuthPage />)
-    expect(screen.getByRole('button', { name: 'Connect to YouTube Music (not available)' }).hasAttribute('disabled')).toBe(true)
-    expect(screen.getByText(/CometHTM companion installation and browser integration have not been verified/)).toBeTruthy()
-    expect(screen.getByText(/Do not install extensions from unknown sources/)).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Sign in with YouTube Music' })).not.toHaveAttribute('disabled')
+    expect(screen.getByText(/Sign in using your default browser/)).toBeTruthy()
+    expect(screen.getByText(/Paste request headers instead/)).toBeTruthy()
     expect(screen.queryByRole('textbox')).toBeNull()
-    expect(screen.queryByText(/Connected to YouTube Music/)).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Check local session status' }))
     expect(refreshStatus).toHaveBeenCalledOnce()
   })
