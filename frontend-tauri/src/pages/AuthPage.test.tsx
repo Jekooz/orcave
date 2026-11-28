@@ -75,7 +75,7 @@ describe('AuthPage connection UI', () => {
     })
     render(<AuthPage />)
     expect(screen.getByText(/Local native session expired/)).toBeTruthy()
-    expect(screen.getByRole('alert').textContent).toContain('Native session action failed. Try again.')
+    expect(screen.getByRole('alert').textContent).toContain('Action failed. Try again.')
     expect(screen.queryByRole('button', { name: 'Disconnect local session' })).toBeNull()
   })
 })
