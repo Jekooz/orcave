@@ -1,5 +1,5 @@
 import { useAuth } from '@/hooks/useAuth'
-import { Loader2, Music, AlertCircle, RefreshCw, Browser, ArrowRight, X, CheckCircle } from 'lucide-react'
+import { Loader2, Music, AlertCircle, RefreshCw, Globe, ArrowRight, X, CheckCircle } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { useState, useEffect } from 'react'
 
@@ -16,21 +16,22 @@ export function AuthPage() {
     finishBrowserAuth,
     cancelBrowserAuth,
     handoffAuth,
+    browserInfo: getBrowserInfo,
   } = useAuth()
 
   const [showPasteFallback, setShowPasteFallback] = useState(false)
   const [pasteCookies, setPasteCookies] = useState('')
   const [pasteHeaders, setPasteHeaders] = useState('')
-  const [browserInfo, setBrowserInfo] = useState<string | null>(null)
+  const [browserName, setBrowserName] = useState<string | null>(null)
 
   // Load browser info on mount
   useEffect(() => {
     const loadBrowserInfo = async () => {
       try {
-        const info = await browserInfo()
-        setBrowserInfo(info.browser)
+        const info = await getBrowserInfo()
+        setBrowserName(info.browser)
       } catch {
-        setBrowserInfo('your browser')
+        setBrowserName('your browser')
       }
     }
     loadBrowserInfo()
@@ -136,7 +137,7 @@ export function AuthPage() {
           {!browserAuth.state || browserAuth.state === 'idle' ? (
             <>
               <p className="text-sm text-orcave-muted text-center">
-                Sign in using your default browser ({browserInfo || 'detecting...'})
+                Sign in using your default browser ({browserName || 'detecting...'})
               </p>
               <Button 
                 className="w-full" 
@@ -144,7 +145,7 @@ export function AuthPage() {
                 onClick={handleStartAuth}
                 disabled={loading}
               >
-                <Browser className="w-4 h-4 mr-2" aria-hidden="true" />
+                <Globe className="w-4 h-4 mr-2" aria-hidden="true" />
                 Sign in with YouTube Music
               </Button>
               <Button 

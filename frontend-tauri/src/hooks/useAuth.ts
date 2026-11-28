@@ -78,7 +78,7 @@ export function useAuth(initialize = true) {
     }
   }, [])
 
-  const browserInfo = useCallback(async (): Promise<BrowserInfo> => {
+  const getBrowserInfo = useCallback(async (): Promise<BrowserInfo> => {
     return invoke<BrowserInfo>('auth_browser_info')
   }, [])
 
@@ -138,7 +138,7 @@ export function useAuth(initialize = true) {
     // Browser auth functions
     startBrowserAuth,
     checkBrowserAuthStatus,
-    browserInfo,
+    getBrowserInfo,
     finishBrowserAuth,
     cancelBrowserAuth,
     handoffAuth,
