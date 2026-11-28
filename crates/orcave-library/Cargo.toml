@@ -18,6 +18,7 @@ parking_lot = { workspace = true }
 futures = { workspace = true }
 bytes = { workspace = true }
 uuid = { workspace = true }
+chrono = { workspace = true }
 indexmap = { workspace = true }
 smallvec = { workspace = true }
 ahash = { workspace = true }
