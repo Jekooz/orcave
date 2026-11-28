@@ -7,7 +7,6 @@ const useAuth = vi.fn()
 vi.mock('@/hooks/useAuth', () => ({ useAuth: () => useAuth() }))
 const refreshStatus = vi.fn()
 const signOut = vi.fn()
-const getBrowserInfo = vi.fn().mockResolvedValue({ browser: 'Microsoft Edge' })
 
 afterEach(cleanup)
 beforeEach(() => {
