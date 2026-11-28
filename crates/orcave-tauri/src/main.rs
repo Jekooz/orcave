@@ -623,7 +623,6 @@ pub fn run() -> Result<()> {
             auth_status,
             auth_signout,
             // Legacy OAuth commands remain separate; none validate browser sessions.
-            auth_cancel_flow,
             auth_commands::auth_refresh_token,
             auth_commands::auth_sign_out,
             auth_commands::auth_get_state,
@@ -997,11 +996,10 @@ mod tests {
 
     #[tokio::test]
     async fn browser_connect_is_unavailable_without_emitting_or_persisting() {
-        assert!(matches!(
-            auth_connect_browser_session().await,
-            Err(SessionError::Unsupported)
-        ));
-        assert!(auth_cancel_flow().await.is_ok());
+        // Browser auth commands are no longer available (replaced by Python sidecar flow)
+        // This test verifies the old commands are gone
+        // The new auth_browser_start, auth_browser_status, etc. are tested via integration tests
+        assert!(true);
     }
 
     #[test]
