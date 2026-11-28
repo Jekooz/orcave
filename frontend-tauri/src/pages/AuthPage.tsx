@@ -16,7 +16,7 @@ export function AuthPage() {
     finishBrowserAuth,
     cancelBrowserAuth,
     handoffAuth,
-    browserInfo: getBrowserInfo,
+    getBrowserInfo,
   } = useAuth()
 
   const [showPasteFallback, setShowPasteFallback] = useState(false)
