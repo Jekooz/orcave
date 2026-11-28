@@ -83,6 +83,7 @@ chrono = { version = "0.4", features = ["serde"] }
 directories = "5.0"
 notify = { version = "6.1" }
 ulid = { version = "1.0", features = ["serde"] }
+tauri-plugin-dialog = "2.0"
 zeroize = { version = "1.8", features = ["derive"] }
 zeroize_derive = "1.4"
 rand = "0.8"
