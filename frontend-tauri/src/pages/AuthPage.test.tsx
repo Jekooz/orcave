@@ -7,14 +7,26 @@ const useAuth = vi.fn()
 vi.mock('@/hooks/useAuth', () => ({ useAuth: () => useAuth() }))
 const refreshStatus = vi.fn()
 const signOut = vi.fn()
+const getBrowserInfo = vi.fn().mockResolvedValue({ browser: 'Microsoft Edge' })
 
 afterEach(cleanup)
 beforeEach(() => {
   refreshStatus.mockReset()
   signOut.mockReset()
   useAuth.mockReturnValue({
-    loading: false, nativeStatus: 'disconnected', actionError: false,
-    refreshStatus, signOut, isAuthenticated: false,
+    loading: false,
+    nativeStatus: 'disconnected',
+    actionError: false,
+    refreshStatus,
+    signOut,
+    isAuthenticated: false,
+    browserAuth: { state: 'idle', browser: 'Microsoft Edge' },
+    startBrowserAuth: vi.fn().mockResolvedValue({ state: 'waiting', browser: 'Microsoft Edge' }),
+    checkBrowserAuthStatus: vi.fn().mockResolvedValue({ state: 'waiting', browser: 'Microsoft Edge' }),
+    finishBrowserAuth: vi.fn().mockResolvedValue({ state: 'success', browser: 'Microsoft Edge' }),
+    cancelBrowserAuth: vi.fn().mockResolvedValue({ state: 'cancelled', browser: 'Microsoft Edge' }),
+    handoffAuth: vi.fn().mockResolvedValue({ signed_in: true }),
+    getBrowserInfo: vi.fn().mockResolvedValue({ browser: 'Microsoft Edge' }),
   })
 })
 
@@ -31,7 +43,17 @@ describe('AuthPage connection UI', () => {
   })
 
   it('labels native connected as unverified and disconnects only local session', () => {
-    useAuth.mockReturnValue({ ...useAuth(), nativeStatus: 'local_session' })
+    useAuth.mockReturnValue({
+      ...useAuth(),
+      nativeStatus: 'local_session',
+      browserAuth: { state: 'idle', browser: 'Microsoft Edge' },
+      startBrowserAuth: vi.fn().mockResolvedValue({ state: 'waiting', browser: 'Microsoft Edge' }),
+      checkBrowserAuthStatus: vi.fn().mockResolvedValue({ state: 'waiting', browser: 'Microsoft Edge' }),
+      finishBrowserAuth: vi.fn().mockResolvedValue({ state: 'success', browser: 'Microsoft Edge' }),
+      cancelBrowserAuth: vi.fn().mockResolvedValue({ state: 'cancelled', browser: 'Microsoft Edge' }),
+      handoffAuth: vi.fn().mockResolvedValue({ signed_in: true }),
+      getBrowserInfo: vi.fn().mockResolvedValue({ browser: 'Microsoft Edge' }),
+    })
     render(<AuthPage />)
     expect(screen.getByText('Local native session detected. YouTube Music access is not verified.')).toBeTruthy()
     expect(screen.queryByText('Connected to YouTube Music')).toBeNull()
@@ -40,7 +62,18 @@ describe('AuthPage connection UI', () => {
   })
 
   it('shows expired and failed status without exposing native errors', () => {
-    useAuth.mockReturnValue({ ...useAuth(), nativeStatus: 'expired', actionError: true })
+    useAuth.mockReturnValue({
+      ...useAuth(),
+      nativeStatus: 'expired',
+      actionError: true,
+      browserAuth: { state: 'idle', browser: 'Microsoft Edge' },
+      startBrowserAuth: vi.fn().mockResolvedValue({ state: 'waiting', browser: 'Microsoft Edge' }),
+      checkBrowserAuthStatus: vi.fn().mockResolvedValue({ state: 'waiting', browser: 'Microsoft Edge' }),
+      finishBrowserAuth: vi.fn().mockResolvedValue({ state: 'success', browser: 'Microsoft Edge' }),
+      cancelBrowserAuth: vi.fn().mockResolvedValue({ state: 'cancelled', browser: 'Microsoft Edge' }),
+      handoffAuth: vi.fn().mockResolvedValue({ signed_in: true }),
+      getBrowserInfo: vi.fn().mockResolvedValue({ browser: 'Microsoft Edge' }),
+    })
     render(<AuthPage />)
     expect(screen.getByText(/Local native session expired/)).toBeTruthy()
     expect(screen.getByRole('alert').textContent).toContain('Native session action failed. Try again.')
