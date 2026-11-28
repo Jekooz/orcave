@@ -78,6 +78,7 @@ blake3 = "1.5"
 aes-gcm = "0.10"
 base64 = "0.22"
 ring = "0.17"
+async-trait = "0.1"
 zeroize = { version = "1.8", features = ["derive"] }
 zeroize_derive = "1.4"
 rand = "0.8"
