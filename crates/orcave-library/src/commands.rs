@@ -144,9 +144,10 @@ pub async fn library_get_artwork(
 pub async fn library_rescan(
     library: State<'_, Arc<LibraryService>>,
 ) -> TauriResult<Vec<(String, String)>> {
-    let results: Vec<(String, String)> = library
+    let scan_results = library
         .rescan_all()
-        .await?
+        .await?;
+    let results: Vec<(String, String)> = scan_results
         .into_iter()
         .map(|(folder_id, result)| {
             (
