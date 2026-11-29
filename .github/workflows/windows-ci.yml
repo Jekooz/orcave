@@ -192,7 +192,7 @@ jobs:
       - name: Record yt-dlp SHA256
         id: ytdlp-hash
         run: |
-          $ytdlp = "crates/orcave-tauri/backend/yt-dlp.exe"
+          $ytdlp = "crates/orcave-tauri/backend/yt-dlp-x86_64-pc-windows-msvc.exe"
           if (-not (Test-Path $ytdlp)) { throw "yt-dlp.exe not found: $ytdlp" }
           $hash = Get-FileHash -Path $ytdlp -Algorithm SHA256 | Select-Object -ExpandProperty Hash
           echo "hash=$hash" >> $env:GITHUB_OUTPUT
@@ -243,7 +243,7 @@ jobs:
               },
               @{
                 name = "yt-dlp.exe"
-                path = "crates/orcave-tauri/backend/yt-dlp.exe"
+                path = "crates/orcave-tauri/backend/yt-dlp-x86_64-pc-windows-msvc.exe"
                 sha256 = "${{ steps.ytdlp-hash.outputs.hash }}"
                 description = "YouTube downloader binary"
               }
