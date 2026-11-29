@@ -1145,22 +1145,35 @@ impl PythonSidecarManager {
         let exe_dir = exe_path.parent().ok_or_else(|| anyhow::anyhow!("No parent directory"))?;
 
         // Production: bundled PyInstaller executable (Tauri externalBin)
-        // Tauri places externalBin at <exe_dir>/../<binary-name>-<target-triple>.exe on Windows
-        // The binary name in tauri.conf.json is "backend/main" (without .exe)
+        // Tauri places externalBin at the same level as the main executable (not in backend/ subdir)
+        // Check same directory first (where Tauri actually places externalBin)
         let target_triple = "x86_64-pc-windows-msvc";
-        let bundled_exe = exe_dir
-            .join("..")
-            .join(format!("backend/main-{}.exe", target_triple));
-        if bundled_exe.exists() {
-            info!("Using bundled sidecar executable: {}", bundled_exe.display());
-            return Ok(bundled_exe);
+        let bundled_exe_same_dir = exe_dir.join(format!("main-{}.exe", target_triple));
+        if bundled_exe_same_dir.exists() {
+            info!("Using bundled sidecar executable (same dir): {}", bundled_exe_same_dir.display());
+            return Ok(bundled_exe_same_dir);
         }
 
-        // Fallback: check for main.exe directly (some packaging configurations)
-        let bundled_exe_fallback = exe_dir.join("..").join("backend/main.exe");
-        if bundled_exe_fallback.exists() {
-            info!("Using bundled sidecar executable (fallback): {}", bundled_exe_fallback.display());
-            return Ok(bundled_exe_fallback);
+        // Fallback: check for main.exe directly in same directory
+        let bundled_exe_same_dir_fallback = exe_dir.join("main.exe");
+        if bundled_exe_same_dir_fallback.exists() {
+            info!("Using bundled sidecar executable (same dir fallback): {}", bundled_exe_same_dir_fallback.display());
+            return Ok(bundled_exe_same_dir_fallback);
+        }
+
+        // Legacy: check backend subdirectory (for older packaging)
+        let legacy_bundled_exe = exe_dir
+            .join("..")
+            .join(format!("backend/main-{}.exe", target_triple));
+        if legacy_bundled_exe.exists() {
+            info!("Using bundled sidecar executable (legacy backend/): {}", legacy_bundled_exe.display());
+            return Ok(legacy_bundled_exe);
+        }
+
+        let legacy_bundled_exe_fallback = exe_dir.join("..").join("backend/main.exe");
+        if legacy_bundled_exe_fallback.exists() {
+            info!("Using bundled sidecar executable (legacy backend/ fallback): {}", legacy_bundled_exe_fallback.display());
+            return Ok(legacy_bundled_exe_fallback);
         }
 
         // Development: Python source file
@@ -1179,7 +1192,7 @@ impl PythonSidecarManager {
 
         Err(anyhow::anyhow!(
             "Python sidecar not found. Tried bundled executable at {} and development scripts at {:?}",
-            bundled_exe.display(),
+            bundled_exe_same_dir.display(),
             dev_candidates
         ))
     }
