@@ -4,10 +4,6 @@ import '@testing-library/jest-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AuthPage } from './AuthPage'
 
-// Extend Vitest expect with jest-dom matchers
-import * as matchers from '@testing-library/jest-dom/matchers'
-expect.extend(matchers)
-
 const useAuth = vi.fn()
 vi.mock('@/hooks/useAuth', () => ({ useAuth: () => useAuth() }))
 const refreshStatus = vi.fn()
