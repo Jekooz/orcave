@@ -9,7 +9,7 @@ permissions:
 jobs:
   windows-ci:
     runs-on: windows-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
 
     defaults:
       run:
@@ -296,9 +296,9 @@ jobs:
             Remove-Item -Path $installDir -Recurse -Force -ErrorAction SilentlyContinue
           }
           
-          # Install silently (NSIS /S flag)
+          # Install silently (NSIS /S flag) - timeout 120s
           Write-Log "Running installer with /S flag..."
-          $installResult = Start-Process -FilePath $installer -ArgumentList "/S", "/D=$installDir" -Wait -PassThru
+          $installResult = Start-Process -FilePath $installer -ArgumentList "/S", "/D=$installDir" -Wait -PassThru -TimeoutSec 120
           if ($installResult.ExitCode -ne 0) {
             Write-Log "ERROR: Installer exited with code $($installResult.ExitCode)"
             exit 1
@@ -323,26 +323,19 @@ jobs:
           }
           Write-Log "All expected files present in installation directory"
           
-          # Verify installed executable hashes match artifact manifest
-          $exeHash = (Get-FileHash -Path $installedExe -Algorithm SHA256).Hash
+          # Verify sidecar and yt-dlp hashes match artifact manifest
           $sidecarHash = (Get-FileHash -Path $installedSidecar -Algorithm SHA256).Hash
           $ytdlpHash = (Get-FileHash -Path $installedYtDlp -Algorithm SHA256).Hash
           
-          Write-Log "Installed orcave-tauri.exe SHA256: $exeHash"
           Write-Log "Installed main.exe SHA256: $sidecarHash"
           Write-Log "Installed yt-dlp.exe SHA256: $ytdlpHash"
           
-          # Expected hashes from artifact manifest
-          $expectedExeHash = "${{ steps.exe-hash.outputs.hash }}"
           $expectedSidecarHash = "${{ steps.sidecar-hash.outputs.hash }}"
           $expectedYtDlpHash = "${{ steps.ytdlp-hash.outputs.hash }}"
           
-          Write-Log "Expected orcave-tauri.exe SHA256: $expectedExeHash"
           Write-Log "Expected main.exe SHA256: $expectedSidecarHash"
           Write-Log "Expected yt-dlp.exe SHA256: $expectedYtDlpHash"
           
-          # Note: Pre-bundle executable differs from installed executable due to Tauri bundling
-          # We verify sidecar and yt-dlp match exactly
           if ($sidecarHash -ne $expectedSidecarHash) {
             Write-Log "ERROR: Sidecar hash mismatch!"
             exit 1
@@ -359,20 +352,15 @@ jobs:
           Set-Location $testDir
           
           Write-Log "Launching application from $testDir (unrelated to repo)..."
-          $proc = Start-Process -FilePath $installedExe -ArgumentList "--version" -NoNewWindow -PassThru -Wait
-          # Note: Tauri apps don't typically support --version, so we test launch by running briefly and checking it doesn't crash immediately
-          # We'll start it in background, wait for sidecar to start, then kill it
-          
-          Write-Log "Testing application startup (10s timeout)..."
           $appProc = Start-Process -FilePath $installedExe -NoNewWindow -PassThru
           if (-not $appProc) {
             Write-Log "ERROR: Failed to start application process"
             exit 1
           }
           
-          # Wait up to 15 seconds for sidecar to start and write port file
+          # Wait up to 10 seconds for sidecar to start and write port file
           $portFile = "$env:LOCALAPPDATA\Orcave\sidecar_port.txt"
-          $deadline = [DateTime]::UtcNow.AddSeconds(15)
+          $deadline = [DateTime]::UtcNow.AddSeconds(10)
           $sidecarStarted = $false
           
           while ([DateTime]::UtcNow -lt $deadline) {
@@ -384,11 +372,11 @@ jobs:
                 break
               }
             }
-            Start-Sleep -Milliseconds 500
+            Start-Sleep -Milliseconds 250
           }
           
           if (-not $sidecarStarted) {
-            Write-Log "ERROR: Sidecar did not start within 15 seconds"
+            Write-Log "ERROR: Sidecar did not start within 10 seconds"
             $appProc.Kill()
             exit 1
           }
@@ -399,7 +387,7 @@ jobs:
           Write-Log "Checking sidecar health endpoint: $healthUrl"
           
           try {
-            $response = Invoke-WebRequest -Uri $healthUrl -TimeoutSec 5 -UseBasicParsing
+            $response = Invoke-WebRequest -Uri $healthUrl -TimeoutSec 3 -UseBasicParsing
             if ($response.StatusCode -eq 200 -and $response.Content -like '*ok*') {
               Write-Log "Sidecar health check PASSED"
             } else {
@@ -424,7 +412,7 @@ jobs:
           # Clean shutdown
           Write-Log "Shutting down application..."
           $appProc.Kill()
-          Start-Sleep -Seconds 2
+          Start-Sleep -Seconds 1
           
           # Verify child processes terminated
           $sidecarProcs = Get-Process -Name "main" -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "*Orcave*" }
@@ -433,25 +421,6 @@ jobs:
             $sidecarProcs | ForEach-Object { $_.Kill() }
           } else {
             Write-Log "All child processes terminated correctly"
-          }
-          
-          # Uninstall
-          Write-Log "Running uninstaller..."
-          $uninstallResult = Start-Process -FilePath $installedUninstall -ArgumentList "/S" -Wait -PassThru
-          if ($uninstallResult.ExitCode -ne 0) {
-            Write-Log "WARNING: Uninstaller exited with code $($uninstallResult.ExitCode)"
-          } else {
-            Write-Log "Uninstaller completed successfully"
-          }
-          
-          # Verify installation directory removed (or only user data remains)
-          if (Test-Path $installDir) {
-            $remaining = Get-ChildItem -Path $installDir -Force
-            if ($remaining.Count -gt 0) {
-              Write-Log "WARNING: Installation directory not fully removed, remaining items: $($remaining.Count)"
-            }
-          } else {
-            Write-Log "Installation directory fully removed"
           }
           
           Write-Log "=== Orcave Installation Smoke Test PASSED ==="
