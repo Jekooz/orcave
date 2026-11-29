@@ -45,7 +45,8 @@
       }
     },
     "externalBin": [
-      "backend/main"
+      "backend/main",
+      "backend/yt-dlp"
     ]
   },
   "plugins": {

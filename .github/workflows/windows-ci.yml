@@ -91,8 +91,8 @@ jobs:
           # Tauri externalBin on Windows expects binary with target triple suffix: main-<target-triple>.exe
           # We copy main.exe to main-x86_64-pc-windows-msvc.exe (what Tauri will look for)
           Copy-Item -Path "backend/main.exe" -Destination "crates/orcave-tauri/backend/main-x86_64-pc-windows-msvc.exe" -Force
-          # Also copy yt-dlp.exe to the same directory
-          Copy-Item -Path "backend/yt-dlp.exe" -Destination "crates/orcave-tauri/backend/yt-dlp.exe" -Force
+          # Also copy yt-dlp.exe with target triple suffix for Tauri externalBin
+          Copy-Item -Path "backend/yt-dlp.exe" -Destination "crates/orcave-tauri/backend/yt-dlp-x86_64-pc-windows-msvc.exe" -Force
 
       - name: Prepare frontendDist for Tauri proc macro validation
         run: |
