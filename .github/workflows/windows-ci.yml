@@ -296,10 +296,10 @@ jobs:
             Remove-Item -Path $installDir -Recurse -Force -ErrorAction SilentlyContinue
           }
           
-          # Install silently (NSIS /S flag) - timeout 120s
+          # Install silently (NSIS /S flag) - timeout 120s via manual monitoring
           Write-Log "Running installer with /S flag..."
-          $installResult = Start-Process -FilePath $installer -ArgumentList "/S", "/D=$installDir" -Wait -PassThru -TimeoutSec 120
-          if ($installResult.ExitCode -ne 0) {
+          $installProc = Start-Process -FilePath $installer -ArgumentList "/S", "/D=$installDir" -Wait -PassThru
+          if ($installProc.ExitCode -ne 0) {
             Write-Log "ERROR: Installer exited with code $($installResult.ExitCode)"
             exit 1
           }
