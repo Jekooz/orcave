@@ -1136,46 +1136,78 @@ impl PythonSidecarManager {
         })
     }
 
-    /// Get the path to the Python sidecar main.py
-    fn sidecar_script_path() -> Result<PathBuf> {
-        // Look for backend/main.py relative to the executable
+    /// Get the path to the Python sidecar executable or script.
+    /// 
+    /// In production (packaged), this returns the path to the bundled PyInstaller executable.
+    /// In development, this returns the path to the Python source file.
+    fn sidecar_executable_path() -> Result<PathBuf> {
         let exe_path = std::env::current_exe()?;
         let exe_dir = exe_path.parent().ok_or_else(|| anyhow::anyhow!("No parent directory"))?;
-        
-        // Try multiple locations
-        let candidates = [
-            exe_dir.join("backend").join("main.py"),                    // Installed app
-            exe_dir.join("..").join("backend").join("main.py"),         // Development
+
+        // Production: bundled PyInstaller executable (Tauri externalBin)
+        // Tauri places externalBin at <exe_dir>/../<binary-name>-<target-triple>.exe on Windows
+        // The binary name in tauri.conf.json is "backend/main" (without .exe)
+        let target_triple = "x86_64-pc-windows-msvc";
+        let bundled_exe = exe_dir
+            .join("..")
+            .join(format!("backend/main-{}.exe", target_triple));
+        if bundled_exe.exists() {
+            info!("Using bundled sidecar executable: {}", bundled_exe.display());
+            return Ok(bundled_exe);
+        }
+
+        // Fallback: check for main.exe directly (some packaging configurations)
+        let bundled_exe_fallback = exe_dir.join("..").join("backend/main.exe");
+        if bundled_exe_fallback.exists() {
+            info!("Using bundled sidecar executable (fallback): {}", bundled_exe_fallback.display());
+            return Ok(bundled_exe_fallback);
+        }
+
+        // Development: Python source file
+        let dev_candidates = [
+            exe_dir.join("..").join("backend").join("main.py"),         // Development (cargo run from crates/orcave-tauri)
+            exe_dir.join("..").join("..").join("backend").join("main.py"), // Development (cargo run from workspace root)
             PathBuf::from("backend/main.py"),                            // Current dir
         ];
 
-        for candidate in &candidates {
+        for candidate in &dev_candidates {
             if candidate.exists() {
+                info!("Using development sidecar script: {}", candidate.display());
                 return Ok(candidate.clone());
             }
         }
 
         Err(anyhow::anyhow!(
-            "Python sidecar script not found. Tried: {:?}",
-            candidates
+            "Python sidecar not found. Tried bundled executable at {} and development scripts at {:?}",
+            bundled_exe.display(),
+            dev_candidates
         ))
     }
 
-    /// Get the path to the Python executable
-    fn python_executable() -> String {
-        // Use the bundled Python or system Python
-        std::env::var("ORCAVE_PYTHON").unwrap_or_else(|_| "python".to_string())
+    /// Determine how to launch the sidecar: direct executable (production) or via Python interpreter (development)
+    fn sidecar_launch_config() -> Result<(PathBuf, Vec<String>)> {
+        let exe_path = Self::sidecar_executable_path()?;
+        
+        // If it's an .exe, launch directly (production PyInstaller bundle)
+        if exe_path.extension().and_then(|s| s.to_str()) == Some("exe") {
+            info!("Launching sidecar as direct executable: {}", exe_path.display());
+            return Ok((exe_path, vec![]));
+        }
+
+        // Otherwise it's a .py script, launch via Python interpreter (development)
+        let python = std::env::var("ORCAVE_PYTHON").unwrap_or_else(|_| "python".to_string());
+        info!("Launching sidecar via Python interpreter: {} {}", python, exe_path.display());
+        Ok((PathBuf::from(python), vec![exe_path.to_string_lossy().to_string()]))
     }
 
     /// Launch the Python sidecar process
     pub async fn launch(&self) -> Result<u16> {
-        let script_path = Self::sidecar_script_path()?;
-        let python = Self::python_executable();
+        let (exe_path, args) = Self::sidecar_launch_config()?;
 
-        info!("Launching Python sidecar: {} {}", python, script_path.display());
+        info!("Launching Python sidecar: {} {:?}", exe_path.display(), args);
 
-        let mut child = Command::new(&python)
-            .arg(&script_path)
+        let mut child = Command::new(&exe_path)
+            .args(&args)
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())

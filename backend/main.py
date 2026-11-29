@@ -36,6 +36,7 @@ import secrets
 import shutil
 import socket
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -105,7 +106,20 @@ def _drop_stale_port_file() -> None:
 
 # The install (or source checkout) root: backend\main.py, so one level up is the
 # folder the installer stages yt-dlp.exe into.
-_APP_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# In PyInstaller --onefile mode, sys._MEIPASS is the temp extraction dir.
+# In development, __file__ is the source file path.
+def _get_app_root() -> str:
+    """Get the application root directory, works for both PyInstaller and development."""
+    if getattr(sys, 'frozen', False):
+        # Running as PyInstaller executable
+        # The executable is at <app_root>/backend/main.exe (or similar)
+        # So app root is parent of parent of executable
+        return os.path.dirname(os.path.dirname(sys.executable))
+    else:
+        # Running as Python script
+        return os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+_APP_ROOT = _get_app_root()
 
 
 @app.get("/health")

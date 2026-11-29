@@ -75,12 +75,24 @@ jobs:
           # Verify the executable was created
           if (-not (Test-Path "backend/main.exe")) { throw "Failed to build Python sidecar executable" }
 
-      - name: Copy sidecar to Tauri bundle location
+      - name: Download and bundle yt-dlp.exe
+        run: |
+          # Download latest yt-dlp.exe for Windows
+          $ytDlpUrl = "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe"
+          $ytDlpPath = "backend/yt-dlp.exe"
+          Invoke-WebRequest -Uri $ytDlpUrl -OutFile $ytDlpPath
+          if (-not (Test-Path $ytDlpPath)) { throw "Failed to download yt-dlp.exe" }
+          # Verify it works
+          & $ytDlpPath --version
+
+      - name: Copy sidecar and yt-dlp to Tauri bundle location
         run: |
           New-Item -ItemType Directory -Force -Path "crates/orcave-tauri/backend" | Out-Null
-          Copy-Item -Path "backend/main.exe" -Destination "crates/orcave-tauri/backend/main.exe" -Force
-          # Also copy with target triple suffix for Tauri externalBin
-          Copy-Item -Path "backend/main.exe" -Destination "crates/orcave-tauri/backend/main.exe-x86_64-pc-windows-msvc.exe" -Force
+          # Tauri externalBin expects the binary WITHOUT .exe extension on Windows
+          # It will automatically append -<target-triple>.exe
+          Copy-Item -Path "backend/main.exe" -Destination "crates/orcave-tauri/backend/main" -Force
+          # Also copy yt-dlp.exe to the same directory
+          Copy-Item -Path "backend/yt-dlp.exe" -Destination "crates/orcave-tauri/backend/yt-dlp.exe" -Force
 
       - name: Prepare frontendDist for Tauri proc macro validation
         run: |

@@ -45,7 +45,7 @@
       }
     },
     "externalBin": [
-      "backend/main.exe"
+      "backend/main"
     ]
   },
   "plugins": {
