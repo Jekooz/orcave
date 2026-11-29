@@ -173,6 +173,31 @@ jobs:
           echo "Installer path: $($installer.FullName)"
           echo "Installer SHA256: $hash"
 
+      - name: Record source commit SHA
+        id: commit-sha
+        run: |
+          $sha = git rev-parse HEAD
+          echo "sha=$sha" >> $env:GITHUB_OUTPUT
+          echo "Source commit SHA: $sha"
+
+      - name: Record sidecar SHA256
+        id: sidecar-hash
+        run: |
+          $sidecar = "crates/orcave-tauri/backend/main-x86_64-pc-windows-msvc.exe"
+          if (-not (Test-Path $sidecar)) { throw "Sidecar not found: $sidecar" }
+          $hash = Get-FileHash -Path $sidecar -Algorithm SHA256 | Select-Object -ExpandProperty Hash
+          echo "hash=$hash" >> $env:GITHUB_OUTPUT
+          echo "Sidecar SHA256: $hash"
+
+      - name: Record yt-dlp SHA256
+        id: ytdlp-hash
+        run: |
+          $ytdlp = "crates/orcave-tauri/backend/yt-dlp.exe"
+          if (-not (Test-Path $ytdlp)) { throw "yt-dlp.exe not found: $ytdlp" }
+          $hash = Get-FileHash -Path $ytdlp -Algorithm SHA256 | Select-Object -ExpandProperty Hash
+          echo "hash=$hash" >> $env:GITHUB_OUTPUT
+          echo "yt-dlp.exe SHA256: $hash"
+
       - name: Write SHA256SUMS.txt
         run: |
           $staging = Join-Path $env:GITHUB_WORKSPACE "ci-artifacts"
@@ -187,6 +212,51 @@ jobs:
           "$exeHash  $(Split-Path $exe -Leaf)" | Out-File -FilePath (Join-Path $staging "SHA256SUMS.txt") -Encoding utf8
           "$instHash  $(Split-Path $installer -Leaf)" | Out-File -FilePath (Join-Path $staging "SHA256SUMS.txt") -Encoding utf8 -Append
 
+      - name: Create artifact manifest
+        id: manifest
+        run: |
+          $staging = Join-Path $env:GITHUB_WORKSPACE "ci-artifacts"
+          $manifest = @{
+            source_commit = "${{ steps.commit-sha.outputs.sha }}"
+            ci_run_id = "${{ github.run_id }}"
+            ci_run_attempt = "${{ github.run_attempt }}"
+            timestamp = (Get-Date).ToUniversalTime().ToString("o")
+            version = "0.2.0-alpha"
+            artifacts = @(
+              @{
+                name = "orcave-tauri.exe"
+                path = "target/release/orcave-tauri.exe"
+                sha256 = "${{ steps.exe-hash.outputs.hash }}"
+                description = "Main application executable (pre-bundle)"
+              },
+              @{
+                name = "Orcave_0.2.0-alpha_x64-setup.exe"
+                path = "target/release/bundle/nsis/Orcave_0.2.0-alpha_x64-setup.exe"
+                sha256 = "${{ steps.installer-hash.outputs.hash }}"
+                description = "NSIS installer"
+              },
+              @{
+                name = "main.exe"
+                path = "crates/orcave-tauri/backend/main-x86_64-pc-windows-msvc.exe"
+                sha256 = "${{ steps.sidecar-hash.outputs.hash }}"
+                description = "Python sidecar (PyInstaller executable)"
+              },
+              @{
+                name = "yt-dlp.exe"
+                path = "crates/orcave-tauri/backend/yt-dlp.exe"
+                sha256 = "${{ steps.ytdlp-hash.outputs.hash }}"
+                description = "YouTube downloader binary"
+              }
+            )
+            notes = @(
+              "Pre-bundle executable (target/release/orcave-tauri.exe) differs from post-bundle installed executable due to Tauri bundling process",
+              "Installed executable will be at %LOCALAPPDATA%\Orcave\orcave-tauri.exe after installation",
+              "Sidecar is launched as externalBin via Tauri v2 sidecar mechanism"
+            )
+          } | ConvertTo-Json -Depth 5
+          $manifest | Out-File -FilePath (Join-Path $staging "artifact-manifest.json") -Encoding utf8
+          echo "Artifact manifest created"
+
       - name: Upload build artifacts
         uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8f75cf882
         with:
@@ -196,6 +266,7 @@ jobs:
             target/release/bundle/**/*.exe
             target/release/bundle/**/*.msi
             ci-artifacts/SHA256SUMS.txt
+            ci-artifacts/artifact-manifest.json
           retention-days: 14
 
       - name: Upload test logs
