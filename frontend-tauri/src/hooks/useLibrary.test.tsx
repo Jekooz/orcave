@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 import { act, renderHook, waitFor } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useLibrary } from './useLibrary'
 import type { LibraryTrack } from '@/lib/tauri'
 
@@ -27,7 +26,7 @@ describe('library playback IPC', () => {
     const { result } = renderHook(() => useLibrary())
     await waitFor(() => expect(invoke).toHaveBeenCalledWith('library_get_tracks'))
     await act(async () => { await result.current.playTrack(track) })
-    const calls = invoke.mock.calls.filter(([command]) =>
+    const calls = invoke.mock.calls.filter(([command]: [string]) =>
       command === 'library_register_track' || command === 'audio_play')
     expect(calls).toEqual([
       ['library_register_track', { trackId: track.id }],
@@ -47,7 +46,7 @@ describe('library playback IPC', () => {
       await expect(result.current.playTrack(track)).rejects.toBe(missingKey)
     })
     expect(result.current.error).toBe(missingKey)
-    expect(invoke.mock.calls.some(([command]) => command === 'audio_play')).toBe(false)
+    expect(invoke.mock.calls.some(([command]: [string]) => command === 'audio_play')).toBe(false)
   })
 
   it('shows playback failure after successful registration', async () => {
