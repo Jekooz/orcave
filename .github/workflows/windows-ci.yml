@@ -269,6 +269,201 @@ jobs:
             ci-artifacts/artifact-manifest.json
           retention-days: 14
 
+      - name: Automated Windows installation smoke test
+        if: always()
+        run: |
+          $installer = (Get-ChildItem -Path "target/release/bundle" -Recurse -File |
+            Where-Object { $_.Extension -in @(".exe", ".msi") } | Select-Object -First 1).FullName
+          if (-not $installer) { throw "No installer found for smoke test" }
+          
+          $installDir = "$env:LOCALAPPDATA\Orcave-SmokeTest"
+          $logFile = "$env:GITHUB_WORKSPACE\test-logs\install-smoke-test.log"
+          New-Item -ItemType Directory -Force -Path (Split-Path $logFile) | Out-Null
+          
+          function Write-Log {
+            param([string]$msg)
+            $timestamp = (Get-Date).ToUniversalTime().ToString("o")
+            "$timestamp $msg" | Tee-Object -FilePath $logFile -Append
+          }
+          
+          Write-Log "=== Orcave Installation Smoke Test Started ==="
+          Write-Log "Installer: $installer"
+          Write-Log "Install directory: $installDir"
+          
+          # Clean previous test installation
+          if (Test-Path $installDir) {
+            Write-Log "Removing previous test installation..."
+            Remove-Item -Path $installDir -Recurse -Force -ErrorAction SilentlyContinue
+          }
+          
+          # Install silently (NSIS /S flag)
+          Write-Log "Running installer with /S flag..."
+          $installResult = Start-Process -FilePath $installer -ArgumentList "/S", "/D=$installDir" -Wait -PassThru
+          if ($installResult.ExitCode -ne 0) {
+            Write-Log "ERROR: Installer exited with code $($installResult.ExitCode)"
+            exit 1
+          }
+          Write-Log "Installer completed with exit code 0"
+          
+          # Verify installed files
+          $installedExe = "$installDir\orcave-tauri.exe"
+          $installedSidecar = "$installDir\main.exe"
+          $installedYtDlp = "$installDir\yt-dlp.exe"
+          $installedUninstall = "$installDir\uninstall.exe"
+          
+          $missingFiles = @()
+          if (-not (Test-Path $installedExe)) { $missingFiles += "orcave-tauri.exe" }
+          if (-not (Test-Path $installedSidecar)) { $missingFiles += "main.exe" }
+          if (-not (Test-Path $installedYtDlp)) { $missingFiles += "yt-dlp.exe" }
+          if (-not (Test-Path $installedUninstall)) { $missingFiles += "uninstall.exe" }
+          
+          if ($missingFiles.Count -gt 0) {
+            Write-Log "ERROR: Missing installed files: $($missingFiles -join ', ')"
+            exit 1
+          }
+          Write-Log "All expected files present in installation directory"
+          
+          # Verify installed executable hashes match artifact manifest
+          $exeHash = (Get-FileHash -Path $installedExe -Algorithm SHA256).Hash
+          $sidecarHash = (Get-FileHash -Path $installedSidecar -Algorithm SHA256).Hash
+          $ytdlpHash = (Get-FileHash -Path $installedYtDlp -Algorithm SHA256).Hash
+          
+          Write-Log "Installed orcave-tauri.exe SHA256: $exeHash"
+          Write-Log "Installed main.exe SHA256: $sidecarHash"
+          Write-Log "Installed yt-dlp.exe SHA256: $ytdlpHash"
+          
+          # Expected hashes from artifact manifest
+          $expectedExeHash = "${{ steps.exe-hash.outputs.hash }}"
+          $expectedSidecarHash = "${{ steps.sidecar-hash.outputs.hash }}"
+          $expectedYtDlpHash = "${{ steps.ytdlp-hash.outputs.hash }}"
+          
+          Write-Log "Expected orcave-tauri.exe SHA256: $expectedExeHash"
+          Write-Log "Expected main.exe SHA256: $expectedSidecarHash"
+          Write-Log "Expected yt-dlp.exe SHA256: $expectedYtDlpHash"
+          
+          # Note: Pre-bundle executable differs from installed executable due to Tauri bundling
+          # We verify sidecar and yt-dlp match exactly
+          if ($sidecarHash -ne $expectedSidecarHash) {
+            Write-Log "ERROR: Sidecar hash mismatch!"
+            exit 1
+          }
+          if ($ytdlpHash -ne $expectedYtDlpHash) {
+            Write-Log "ERROR: yt-dlp hash mismatch!"
+            exit 1
+          }
+          Write-Log "Sidecar and yt-dlp hashes verified successfully"
+          
+          # Launch application from a directory unrelated to the repository
+          $testDir = "C:\Windows\Temp\OrcaveSmokeTest"
+          New-Item -ItemType Directory -Force -Path $testDir | Out-Null
+          Set-Location $testDir
+          
+          Write-Log "Launching application from $testDir (unrelated to repo)..."
+          $proc = Start-Process -FilePath $installedExe -ArgumentList "--version" -NoNewWindow -PassThru -Wait
+          # Note: Tauri apps don't typically support --version, so we test launch by running briefly and checking it doesn't crash immediately
+          # We'll start it in background, wait for sidecar to start, then kill it
+          
+          Write-Log "Testing application startup (10s timeout)..."
+          $appProc = Start-Process -FilePath $installedExe -NoNewWindow -PassThru
+          if (-not $appProc) {
+            Write-Log "ERROR: Failed to start application process"
+            exit 1
+          }
+          
+          # Wait up to 15 seconds for sidecar to start and write port file
+          $portFile = "$env:LOCALAPPDATA\Orcave\sidecar_port.txt"
+          $deadline = [DateTime]::UtcNow.AddSeconds(15)
+          $sidecarStarted = $false
+          
+          while ([DateTime]::UtcNow -lt $deadline) {
+            if (Test-Path $portFile) {
+              $content = Get-Content $portFile -ErrorAction SilentlyContinue
+              if ($content -and $content -match '^\d+$') {
+                $sidecarStarted = $true
+                Write-Log "Sidecar started successfully on port $content"
+                break
+              }
+            }
+            Start-Sleep -Milliseconds 500
+          }
+          
+          if (-not $sidecarStarted) {
+            Write-Log "ERROR: Sidecar did not start within 15 seconds"
+            $appProc.Kill()
+            exit 1
+          }
+          
+          # Verify sidecar health endpoint
+          $port = Get-Content $portFile
+          $healthUrl = "http://127.0.0.1:$port/health"
+          Write-Log "Checking sidecar health endpoint: $healthUrl"
+          
+          try {
+            $response = Invoke-WebRequest -Uri $healthUrl -TimeoutSec 5 -UseBasicParsing
+            if ($response.StatusCode -eq 200 -and $response.Content -like '*ok*') {
+              Write-Log "Sidecar health check PASSED"
+            } else {
+              Write-Log "ERROR: Sidecar health check returned status $($response.StatusCode)"
+              $appProc.Kill()
+              exit 1
+            }
+          } catch {
+            Write-Log "ERROR: Failed to reach sidecar health endpoint: $($_.Exception.Message)"
+            $appProc.Kill()
+            exit 1
+          }
+          
+          # Verify no system Python dependency
+          $pythonInPath = Get-Command python -ErrorAction SilentlyContinue
+          if ($pythonInPath) {
+            Write-Log "WARNING: Python found in PATH (may be from CI environment): $($pythonInPath.Source)"
+          } else {
+            Write-Log "No Python in PATH - good"
+          }
+          
+          # Clean shutdown
+          Write-Log "Shutting down application..."
+          $appProc.Kill()
+          Start-Sleep -Seconds 2
+          
+          # Verify child processes terminated
+          $sidecarProcs = Get-Process -Name "main" -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "*Orcave*" }
+          if ($sidecarProcs) {
+            Write-Log "WARNING: Sidecar processes still running after app shutdown"
+            $sidecarProcs | ForEach-Object { $_.Kill() }
+          } else {
+            Write-Log "All child processes terminated correctly"
+          }
+          
+          # Uninstall
+          Write-Log "Running uninstaller..."
+          $uninstallResult = Start-Process -FilePath $installedUninstall -ArgumentList "/S" -Wait -PassThru
+          if ($uninstallResult.ExitCode -ne 0) {
+            Write-Log "WARNING: Uninstaller exited with code $($uninstallResult.ExitCode)"
+          } else {
+            Write-Log "Uninstaller completed successfully"
+          }
+          
+          # Verify installation directory removed (or only user data remains)
+          if (Test-Path $installDir) {
+            $remaining = Get-ChildItem -Path $installDir -Force
+            if ($remaining.Count -gt 0) {
+              Write-Log "WARNING: Installation directory not fully removed, remaining items: $($remaining.Count)"
+            }
+          } else {
+            Write-Log "Installation directory fully removed"
+          }
+          
+          Write-Log "=== Orcave Installation Smoke Test PASSED ==="
+          
+      - name: Upload smoke test logs
+        if: always()
+        uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8f75cf882
+        with:
+          name: orcave-windows-smoke-test-${{ github.run_id }}
+          path: test-logs/install-smoke-test.log
+          retention-days: 14
+
       - name: Upload test logs
         if: always()
         uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8f75cf882
