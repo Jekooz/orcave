@@ -88,9 +88,9 @@ jobs:
       - name: Copy sidecar and yt-dlp to Tauri bundle location
         run: |
           New-Item -ItemType Directory -Force -Path "crates/orcave-tauri/backend" | Out-Null
-          # Tauri externalBin expects the binary WITHOUT .exe extension on Windows
-          # It will automatically append -<target-triple>.exe
-          Copy-Item -Path "backend/main.exe" -Destination "crates/orcave-tauri/backend/main" -Force
+          # Tauri externalBin on Windows expects binary with target triple suffix: main-<target-triple>.exe
+          # We copy main.exe to main-x86_64-pc-windows-msvc.exe (what Tauri will look for)
+          Copy-Item -Path "backend/main.exe" -Destination "crates/orcave-tauri/backend/main-x86_64-pc-windows-msvc.exe" -Force
           # Also copy yt-dlp.exe to the same directory
           Copy-Item -Path "backend/yt-dlp.exe" -Destination "crates/orcave-tauri/backend/yt-dlp.exe" -Force
 
