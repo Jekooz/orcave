@@ -36,7 +36,7 @@ describe('AuthPage connection UI', () => {
     expect(screen.getByText(/Sign in using your default browser/)).toBeTruthy()
     expect(screen.getByText(/Paste request headers instead/)).toBeTruthy()
     expect(screen.queryByRole('textbox')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Check local session status' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Check session status' }))
     expect(refreshStatus).toHaveBeenCalledOnce()
   })
 
